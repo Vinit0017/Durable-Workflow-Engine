@@ -25,7 +25,8 @@ export function createStepRunner(runId){
             await stepQueries.modifyRunSteps(runId, stepKey);
 
             try{
-                const result = await fn();
+                const raw = await fn();
+                const result = JSON.parse(JSON.stringify(raw) ?? null);
                 await stepQueries.successfulRunStep(runId, stepKey, result);
                 return result;
             }

@@ -1,4 +1,4 @@
-import prisma from "../config/prisma.config.js";
+import prisma from "../config/db.config.js";
 import { createStepRunner } from "./step.js";
 import { findPendingWorkflowRun } from "../queries/raw.queries.js";
 import * as engineQueries from "../queries/workflow.queries.js";

@@ -1,5 +1,5 @@
 import * as engineQueries from "../queries/workflow.queries.js";
-import { PrismaClient } from "../generated/prisma";
+import prisma from "../config/db.config.js";
 
 
 export class Engine {
@@ -21,19 +21,19 @@ export class Engine {
         this.workflows.set(name, handler);
     }
 
-    async start(name, input, { idempotencyKey = null} = {}){
+    async start(name, input, options = {idempotencyKey: null}){
         const handler = this.workflows.get(name);
         if(!handler){
             throw new Error(`Unknown workflow: ${name}`);
         }
 
-        if(idempotencyKey){
-            const existing = await engineQueries.findWorkflowRun(name, idempotencyKey);
+        if(options.idempotencyKey){
+            const existing = await engineQueries.findWorkflowRunWithIdempotency(name, options.idempotencyKey);
 
             if(existing) return {run: existing, created: false};
         }
 
-        const run = await engineQueries.createWorkflowRun(name, input, "PENDING");
+        const run = await engineQueries.createWorkflowRun(name, input, "PENDING", options.idempotencyKey);
 
         return {run, created: true};
     }
@@ -46,14 +46,6 @@ export class Engine {
     }
 };
 
-export function createEngine(config){
-    const db = new PrismaClient({
-        datasources:{
-            db: {
-                url: config.databaseUrl,
-            },
-        },
-    });
-    
+export function createEngine({db}){
     return new Engine({db});
 }

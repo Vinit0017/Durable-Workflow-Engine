@@ -1,4 +1,4 @@
-import prisma from "../config/prisma.config.js";
+import prisma from "../config/db.config.js";
 
 export async function findRunStep(run_id, step_key, db=prisma) {
     return db.run_steps.findUnique({

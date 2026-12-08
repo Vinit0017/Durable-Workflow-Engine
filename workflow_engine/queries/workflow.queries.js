@@ -1,16 +1,17 @@
-import prisma from "../config/prisma.config.js";
+import prisma from "../config/db.config.js";
 
-export async function createWorkflowRun(name, input, status, db=prisma) {
+export async function createWorkflowRun(name, input, status, idempotencyKey, db=prisma) {
     return db.workflow_runs.create({
         data:{
             workflow_name: name,
             input: input,
             status: status,
-        }
+            idempotency_key: idempotencyKey
+        },
     });
 };
 
-export async function findWorkflowRun(name, idempotencyKey, db=prisma) {
+export async function findWorkflowRunWithIdempotency(name, idempotencyKey, db=prisma) {
     return db.workflow_runs.findUnique({
         where:{
             workflow_name_idempotency_key:{
@@ -57,8 +58,8 @@ export async function failedWorkflowRun(id, status, error, db=prisma) {
     });
 }
 
-export async function successfulWorkflowRun(id, status, output) {
-    return db.workflow_name.update({
+export async function successfulWorkflowRun(id, status, output, db=prisma) {
+    return db.workflow_runs.update({
         where:{
             id: id,
         },
