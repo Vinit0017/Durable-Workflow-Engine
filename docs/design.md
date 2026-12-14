@@ -1,28 +1,81 @@
+# ER Diagram
+
+```mermaid
+erDiagram
+    workflow_runs {
+        uuid id PK
+        text workflow_name
+        text status "PENDING | RUNNING | COMPLETED | FAILED | CANCELED | SLEEPING"
+        jsonb input
+        jsonb output
+        jsonb error
+        text idempotency_key
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    run_steps {
+        uuid run_id PK,FK
+        text step_key PK
+        text status "PENDING | RUNNING | COMPLETED | FAILED"
+        jsonb output
+        jsonb error
+        timestamptz started_at
+        timestamptz finished_at
+    }
+
+    workflow_runs ||--o{ run_steps : "has many (run_id)"
+```
+
 ## Run state machine
 
-PENDING --claim--> RUNNING --+--> COMPLETED
-                           --+--> FAILED (non-retriable or exhausted)
-                           --+--> SLEEPING step.sleep wake_at reached -> PENDING
-                           --+--> RETRY_WAIT step failed wake_at reached -> PENDING
-                           --+--> WAITING_EVENT waitForEvent event or deadline -> PENDING
-                           --+--> lease expires: reaper returns it to PENDING
-any non-terminal state --cancel--> CANCELLED (cooperative if currently RUNNING)
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING
+
+    PENDING --> RUNNING : claim
+
+    RUNNING --> COMPLETED
+    RUNNING --> FAILED : non-retriable or exhausted
+    RUNNING --> SLEEPING : step.sleep
+    RUNNING --> RETRY_WAIT : step failed
+    RUNNING --> WAITING_EVENT : waitForEvent
+    RUNNING --> PENDING : lease expires (reaper)
+
+    SLEEPING --> PENDING : wake_at reached
+    RETRY_WAIT --> PENDING : wake_at reached
+    WAITING_EVENT --> PENDING : event or deadline
+
+    PENDING --> CANCELLED : cancel
+    RUNNING --> CANCELLED : cancel (cooperative)
+    SLEEPING --> CANCELLED : cancel
+    RETRY_WAIT --> CANCELLED : cancel
+    WAITING_EVENT --> CANCELLED : cancel
+
+    COMPLETED --> [*]
+    FAILED --> [*]
+    CANCELLED --> [*]
+```
 
 ## Schema
 
-- workflow_runs(id, workflow_name, version, status, input jsonb, output jsonb, error,
-                idempotency_key, priority, concurrency_key, wake_at timestamptz,
-                lease_owner, lease_expires_at, recovery_count, cancel_requested,
-                created_at, updated_at, UNIQUE(workflow_name, idempotency_key))
+```mermaid
+flowchart LR
+    workflow_runs["<b>workflow_runs</b><br/>━━━━━━━━━━━━━━<br/><b>PK</b> id (uuid)<br/>workflow_name (text)<br/>version (text)<br/>status (text)<br/>input (jsonb)<br/>output (jsonb)<br/>error (jsonb)<br/>idempotency_key (text)<br/>priority (int)<br/>concurrency_key (text)<br/>wake_at (timestamptz)<br/>lease_owner (text)<br/>lease_expires_at (timestamptz)<br/>recovery_count (int)<br/>cancel_requested (boolean)<br/>created_at, updated_at (timestamptz)<br/><i>UQ (workflow_name, idempotency_key)</i>"]
 
-- run_steps(run_id, step_key, seq, type, status, output jsonb, error, attempt,
-            next_attempt_at, started_at, finished_at, UNIQUE(run_id, step_key))
+    run_steps["<b>run_steps</b><br/>━━━━━━━━━━━━━━<br/><b>PK, FK</b> run_id (uuid)<br/><b>PK</b> step_key (text)<br/>seq (int)<br/>type (text)<br/>status (text)<br/>output (jsonb)<br/>error (jsonb)<br/>attempt (int)<br/>next_attempt_at (timestamptz)<br/>started_at, finished_at (timestamptz)<br/><i>UQ (run_id, step_key)</i>"]
 
-- run_step_attempts(id, run_id, step_key, attempt, worker_id, started_at, finished_at, error)
+    run_step_attempts["<b>run_step_attempts</b><br/>━━━━━━━━━━━━━━<br/><b>PK</b> id (uuid)<br/><b>FK</b> run_id (uuid)<br/><b>FK</b> step_key (text)<br/>attempt (int)<br/>worker_id (text)<br/>started_at, finished_at (timestamptz)<br/>error (jsonb)"]
 
-- events(id, name, payload jsonb, idempotency_key UNIQUE, received_at)
+    event_waits["<b>event_waits</b><br/>━━━━━━━━━━━━━━<br/><b>FK</b> run_id (uuid)<br/><b>FK</b> step_key (text)<br/>event_name (text)<br/>match_value (text)<br/>deadline (timestamptz)<br/>status (text)"]
 
-- event_waits(run_id, step_key, event_name, match_value, deadline, status)
+    events["<b>events</b><br/>━━━━━━━━━━━━━━<br/><b>PK</b> id (uuid)<br/>name (text)<br/>payload (jsonb)<br/><b>UQ</b> idempotency_key (text)<br/>received_at (timestamptz)"]
+
+    workflow_runs -- "1 : N" --> run_steps
+    run_steps -- "1 : N" --> run_step_attempts
+    run_steps -- "1 : N" --> event_waits
+    events -. "correlated by event_name" .-> event_waits
+```
 
 
 ## Failure Cases

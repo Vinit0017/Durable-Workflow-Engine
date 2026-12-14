@@ -3,7 +3,7 @@ import { createStepRunner } from "./step.js";
 import { findPendingWorkflowRun } from "../queries/raw.queries.js";
 import * as engineQueries from "../queries/workflow.queries.js";
 
-export async function claimNextRun(db) {
+export async function claimNextRun() {
     const result = prisma.$transaction(async (tx) =>{
         const rows = await findPendingWorkflowRun(tx);
 
@@ -17,7 +17,7 @@ export async function claimNextRun(db) {
 };
 
 export async function executeClaimedRun(engine, run) {
-    const { db, workflows} = engine;
+    const {workflows} = engine;
     const handler = workflows.get(run.workflow_name);
 
     if(!handler) {

@@ -1,12 +1,11 @@
 import * as engineQueries from "../queries/workflow.queries.js";
-import prisma from "../config/db.config.js";
 
 
 export class Engine {
     constructor(config){
         this.db = config.db;
         this.pollIntervalMs = config.pollIntervalMs ?? 500;
-        this.concurrency = config.concurrency ?? 1;
+        this.concurrency = config.concurrency ?? 4;
 
         this.workflows = new Map();
     };

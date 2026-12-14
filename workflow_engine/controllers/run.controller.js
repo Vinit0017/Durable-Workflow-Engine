@@ -29,7 +29,8 @@ export async function findWorkflowRun(req, res, next) {
 
 export async function findAllRuns(req, res, next) {
     try{
-        const { cursor, limit } = req.params;
+        const limit = Math.min(Numebr(req.query.limit)|| 20, 100);
+        const { cursor } = req.params;
         const runs = await workflowQueries.findWorkflowRuns(cursor, limit);
 
         const hasMore = runs.length > limit;
