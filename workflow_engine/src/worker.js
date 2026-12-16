@@ -1,4 +1,8 @@
 import { claimNextRun, executeClaimedRun } from "./executor.js";
+import os from "node:os";
+import crypto from "node:crypto";
+
+let localWorkerSeq = 0;
 
 export class Worker {
     constructor(engine, {pollIntervalMs = 500, concurrency = 4} = {}){
@@ -12,6 +16,11 @@ export class Worker {
         //handling start stop
         this.running = false;
         this.timer = null;
+
+        localWorkerSeq += 1;
+        const host = os.hostname() || "host";
+        const suffix = crypto.randomBytes(3).toString("hex");
+        this.workerId = `${host}:${process.pid}:${localWorkerSeq}:${suffix}`;
     }
 
     start(){
@@ -40,11 +49,11 @@ export class Worker {
 
     async tick(){
         while(this.running && this.inFlight.size < this.concurrency){
-            const run = await claimNextRun(this.engine.db);
+            const run = await claimNextRun();
             if(!run) return;
 
             //since we dont use await with executeClaimedRun, it runs concurrently and doesn't pause execution.
-            const job = executeClaimedRun(this.engine, run)
+            const job = executeClaimedRun(this.engine, run, this.workerId)
                                           .finally(() =>{
                                             this.inFlight.clear(job);
                                           });

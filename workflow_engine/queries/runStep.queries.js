@@ -21,7 +21,7 @@ export async function modifyRunSteps(run_id, step_key, db=prisma) {
             }
         },
         update: {
-            status: "RUNNING",
+            status: "RUNNING",  
             error: null,
             started_at: now,
             finished_at: null,

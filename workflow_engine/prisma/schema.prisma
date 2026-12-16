@@ -58,6 +58,21 @@ model run_steps {
     error       Json?
     started_at  DateTime?
     finished_at DateTime?
+    attempts        run_step_attempts[]
 
-    @@unique([run_id, step_key])
+    @@id([run_id, step_key])
+}
+
+model run_step_attempts {
+    id          String          @id @default(uuid())
+    run_id      String         
+    step_key    String
+    step         run_steps      @relation(fields: [run_id, step_key], references: [run_id, step_key], onDelete: Cascade)
+    attempt     Int
+    worker_id    String?
+    started_at  DateTime?
+    finished_at DateTime?
+    error       Json?
+
+    @@unique([run_id, step_key, attempt])
 }

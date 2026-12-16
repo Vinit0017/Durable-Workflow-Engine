@@ -16,7 +16,7 @@ export async function claimNextRun() {
     return result;
 };
 
-export async function executeClaimedRun(engine, run) {
+export async function executeClaimedRun(engine, run, workerId) {
     const {workflows} = engine;
     const handler = workflows.get(run.workflow_name);
 
@@ -26,7 +26,7 @@ export async function executeClaimedRun(engine, run) {
         return;
     }
 
-    const step = createStepRunner(run.id);
+    const step = createStepRunner(run.id, {workerId});
 
     try{
         const output = await handler({input: run.input, step});
@@ -34,6 +34,7 @@ export async function executeClaimedRun(engine, run) {
         await engineQueries.successfulWorkflowRun(run.id, "COMPLETED", output);
         return;
     }catch(err){
+        console.error(err);
         const error = {message: err.message, name: err.name};
         await engineQueries.failedWorkflowRun(run.id, "FAILED", error);
     }

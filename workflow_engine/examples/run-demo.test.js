@@ -9,13 +9,12 @@ async function main() {
     registerOrderFullfillment(engine);
 
     //1. Idempotent start check
-    console.log("runs before:", await prisma.workflow_runs.count());
     const first = await engine.start(
         "order-fulfillment",
         {orderId: "ord_101", amount: 1499, items: ["keyboard"], email: "buyer@example.com"},
         {idempotencyKey: "idem-ord-101"}
     );
-    console.log("first:", first);
+
     const duplicate = await engine.start(
         "order-fulfillment",
         {orderId: "ord_101", amount:1499, items: ["keyboard"], email: "buyer@example.com"},
@@ -72,6 +71,7 @@ async function main() {
     await executeClaimedRun(engine, jsonRun);
     const done = await prisma.workflow_runs.findUnique({ where: { id: jsonRun.id } });
     assert.equal(done.status, "COMPLETED");
+    console.log("status:", run.status, "error:", run.error);
     assert.equal(done.output.undefOut, null);
     assert.equal(done.output.dateOut, "2026-12-08T00:00:00.000Z");
 
