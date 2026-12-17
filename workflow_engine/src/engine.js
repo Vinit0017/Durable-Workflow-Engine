@@ -1,10 +1,12 @@
 import * as engineQueries from "../queries/workflow.queries.js";
+import { DueRunPoller } from "./dueRunPoller.js";
 
 
 export class Engine {
     constructor(config){
         this.db = config.db;
         this.pollIntervalMs = config.pollIntervalMs ?? 500;
+        this.dueRunPollIntervalMs = config.dueRunPollIntervalMs ?? 500;
         this.concurrency = config.concurrency ?? 4;
 
         this.workflows = new Map();
@@ -42,6 +44,12 @@ export class Engine {
             pollIntervalMs: options.pollIntervalMs ?? this.pollIntervalMs,
             concurrency: options.concurrency ?? this.concurrency
         });
+    }
+
+    createDueRunPoller(options = {}){
+        return new DueRunPoller(this, {
+            intervalMs: options.intervalMs?? this.dueRunPollIntervalMs
+        })
     }
 };
 

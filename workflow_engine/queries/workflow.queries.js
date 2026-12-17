@@ -46,7 +46,20 @@ export async function updateWorkflowStatus(id, status, db=prisma) {
     });
 };
 
-export async function failedWorkflowRun(id, status, error, db=prisma) {
+export async function updateManyWorkflowStatus(initalStatus, initialWakeAt, finalStatus, finalWakeAt, db=prisma) {
+    return db.workflow_runs.updateMany({
+        where:{
+            status: initalStatus,
+            wake_at: {lte: initialWakeAt}
+        },
+        data:{
+            status: finalStatus,
+            wake_at: finalWakeAt
+        }
+    })
+}
+
+export async function failedWorkflowRun(id, status, error, wake_at, db=prisma) {
     return db.workflow_runs.update({
         where:{
             id: id,
@@ -54,11 +67,12 @@ export async function failedWorkflowRun(id, status, error, db=prisma) {
         data:{
             status: status,
             error: error,
+            wake_at: wake_at,
         },
     });
 }
 
-export async function successfulWorkflowRun(id, status, output, db=prisma) {
+export async function successfulWorkflowRun(id, status, output, wake_at, db=prisma) {
     return db.workflow_runs.update({
         where:{
             id: id,
@@ -67,6 +81,7 @@ export async function successfulWorkflowRun(id, status, output, db=prisma) {
             status: status,
             output: output === undefined ? null: output,
             error: null,
+            wake_at: wake_at,
         },
     });
 };
@@ -80,4 +95,4 @@ export async function findWorkflowRuns(cursor, limit, db=prisma) {
         }),
         orderBy: [{created_at: "desc"},{id: "desc"}],
     });
-}
+};

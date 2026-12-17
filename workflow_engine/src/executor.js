@@ -1,11 +1,11 @@
 import prisma from "../config/db.config.js";
 import { createStepRunner } from "./step.js";
-import { findPendingWorkflowRun } from "../queries/raw.queries.js";
+import { findNextWorkflowRun } from "../queries/raw.queries.js";
 import * as engineQueries from "../queries/workflow.queries.js";
 
 export async function claimNextRun() {
     const result = prisma.$transaction(async (tx) =>{
-        const rows = await findPendingWorkflowRun(tx);
+        const rows = await findNextWorkflowRun(tx);
 
         if(!rows.length) return null;
 
@@ -30,12 +30,12 @@ export async function executeClaimedRun(engine, run, workerId) {
 
     try{
         const output = await handler({input: run.input, step});
-
-        await engineQueries.successfulWorkflowRun(run.id, "COMPLETED", output);
-        return;
+        return await engineQueries.successfulWorkflowRun(run.id, "COMPLETED", output, null);
     }catch(err){
-        console.error(err);
+        if(err?.code === "STEP_RETRY_SCHEDULED"){
+            return engineQueries.failedWorkflowRun(run.id, "WAITING", null, err.nextAttemptAt);
+        }
         const error = {message: err.message, name: err.name};
-        await engineQueries.failedWorkflowRun(run.id, "FAILED", error);
+        return await engineQueries.failedWorkflowRun(run.id, "FAILED", error, null);
     }
 };

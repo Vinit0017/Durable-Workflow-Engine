@@ -11,7 +11,7 @@ export async function findRunStep(run_id, step_key, db=prisma) {
     });
 };
 
-export async function modifyRunSteps(run_id, step_key, db=prisma) {
+export async function modifyRunSteps(run_id, step_key, attempt, db=prisma) {
     const now = new Date();
     return db.run_steps.upsert({
         where:{
@@ -25,17 +25,19 @@ export async function modifyRunSteps(run_id, step_key, db=prisma) {
             error: null,
             started_at: now,
             finished_at: null,
+            attempt: attempt
         },
         create:{
             run_id: run_id,
             step_key: step_key,
             status: "RUNNING",
             started_at: now,
+            attempt: attempt
         },
     });
 };
 
-export async function successfulRunStep(run_id, step_key, result, db=prisma) {
+export async function successfulRunStep(run_id, step_key, result, finished_at, next_attempt_at, db=prisma) {
     return db.run_steps.update({
         where:{
             run_id_step_key:{
@@ -46,12 +48,13 @@ export async function successfulRunStep(run_id, step_key, result, db=prisma) {
         data:{
             status: "COMPLETED",
             output: result === undefined ? null : result,
-            finished_at: new Date(),
+            finished_at: finished_at,
+            next_attempt_at: next_attempt_at,
         },
     });
 };
 
-export async function errorProneRunStep(run_id, step_key, error, db=prisma) {
+export async function errorProneRunStep(run_id, step_key, error, status, finished_at, next_attempt_at, db=prisma) {
     return db.run_steps.update({
         where:{
             run_id_step_key:{
@@ -60,9 +63,10 @@ export async function errorProneRunStep(run_id, step_key, error, db=prisma) {
             },
         },
         data:{
-            status: "FAILED",
+            status: status,
             error:{message: error.message, name: error.name},
-            finished_at: new Date(),
+            finished_at: finished_at,
+            next_attempt_at: next_attempt_at
         },
     });
 };

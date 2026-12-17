@@ -1,8 +1,27 @@
-class CustomError extends Error{
-    constructor(message, status, name){
+class NonRetriableError extends Error{
+    constructor(message, code, name){
         super(message);
         this.name = name;
-        this.status = status;
+        this.code = code;
+        this.class = "nonRetriable";
+    }
+}
+
+class RetriableError extends Error{
+    constructor(message, code, name){
+        super(message);
+        this.name = name;
+        this.code = code;
+        this.class = "retriable";
+    }
+}
+
+class StepRetryScheduleError extends RetriableError{
+    constructor(nextAttemptAt, stepKey){
+        super(`Step ${stepKey} scheduled for retry at ${nextAttemptAt.toISOString()}`);
+        this.name = "StepRetryScheduleError";
+        this.code = "STEP_RETRY_SCHEDULED";
+        this.nextAttemptAt = nextAttemptAt;
     }
 }
 
@@ -34,4 +53,4 @@ function errorHandler(err, req, res, next){
     });
 }
 
-export {CustomError, errorHandler};
+export {RetriableError, NonRetriableError, StepRetryScheduleError, errorHandler};

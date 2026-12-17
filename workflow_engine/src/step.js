@@ -1,9 +1,9 @@
 import prisma from "../config/db.config.js";
-import { CustomError } from "../middleware/customErrorHandler.js";
+import { NonRetriableError, StepRetryScheduleError } from "../middleware/customErrorHandler.js";
 import * as stepQueries from "../queries/runStep.queries.js";
 import * as runStepAttemptQueries from "../queries/runStepAttempts.queries.js";
 
-export function createStepRunner(runId, {maxAttempts = 10, workerId, initalDelay = 200}){
+export function createStepRunner(runId, {maxAttempts = 10, workerId, initialDelay = 200}){
     const counts = new Map();
 
     function nextKey(name){
@@ -13,42 +13,53 @@ export function createStepRunner(runId, {maxAttempts = 10, workerId, initalDelay
     }
 
     return {
-        async run(name, fn, options={}){
+        async run(name, fn, {maxAttempts = 3, initialDelay = 100} ={}){
             if(!name || typeof fn !== "function"){
-                throw new CustomError("Run must have a name and an async function", 400, "Invalid run!");
+                throw new NonRetriableError("Run must have a name and an async function", "INVALID_RUN", "Invalid run!");
             }
 
             const stepKey = nextKey(name);
-            const limit = options.maxAttempts ?? maxAttempts;
+            const limit = maxAttempts;
 
             const existing = await stepQueries.findRunStep(runId, stepKey);
             if(existing && existing.status === "COMPLETED"){
                 return existing.output;
             };
 
-            let currentAttempt = existing?.attempts.attempt ?? 0;
+            let currentAttempt = existing?.attempt ?? 0;
 
             while(currentAttempt < limit){
                 currentAttempt += 1;
                 const stepAttempt = await prisma.$transaction(async (tx) =>{
-                    await stepQueries.modifyRunSteps(runId, stepKey, tx);
+                    await stepQueries.modifyRunSteps(runId, stepKey, currentAttempt, tx);
                     return await runStepAttemptQueries.createRunStepAttempt(runId, stepKey, currentAttempt, workerId, tx);
                 });
 
                 try{
                     const raw = await fn();
                     const result = JSON.parse(JSON.stringify(raw) ?? null);
-                    await stepQueries.successfulRunStep(runId, stepKey, result);
-                    await runStepAttemptQueries.successRunStepAttempt((await stepAttempt).id)
+                    const finishedAt = new Date();
+                    await stepQueries.successfulRunStep(runId, stepKey, result, finishedAt, null);
+                    await runStepAttemptQueries.successRunStepAttempt(stepAttempt.id)
                     return result;
                 }
                 catch(err){
+                    const exhausted = currentAttempt >= limit;
+                    
+                    const finishedAt = exhausted ? new Date(): null;
+                    const status = exhausted ? "FAILED": "PENDING";
                     const serializedError = {message: err.message, name: err.name};
-                    await stepQueries.errorProneRunStep(runId, stepKey, serializedError);
-                    await runStepAttemptQueries.failedRunStepAttempt((await stepAttempt).id, serializedError);
-                    throw err;
-                }
-            }
+                    
+                    const nextAttemptAt = exhausted ? null: new Date(Date.now() + initialDelay * 2 ** (currentAttempt - 1));
+                    console.log({ currentAttempt, initialDelay, delayMs: initialDelay * 2 ** (currentAttempt - 1) });
+                    await stepQueries.errorProneRunStep(runId, stepKey, serializedError, status, finishedAt, nextAttemptAt);
+                    await runStepAttemptQueries.failedRunStepAttempt(stepAttempt.id, serializedError);
+                    
+                    if(exhausted || err?.class === "nonRetriable")throw err;
+
+                    throw new StepRetryScheduleError(nextAttemptAt, stepKey);
+                };
+            };
         }
     };
 };

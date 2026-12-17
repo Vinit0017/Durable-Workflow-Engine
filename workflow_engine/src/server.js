@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { express, urlencoded } from "express";
 import { errorHandler } from "../middleware/customErrorHandler";
-import instantiateEngine, { worker } from "../middleware/instantiateEngine";
+import instantiateEngine, { dueRunPoller, worker } from "../middleware/instantiateEngine";
 const app = express();
 
 app.use(express.json());
@@ -19,9 +19,11 @@ const server = app.listen(PORT, (err) =>{
 });
 
 worker.start();
+dueRunPoller.start();
 
 async function shutdown(signal) {
     console.log(`Recieved shutdown signal ${signal}. Shutting down...`);
+    await dueRunPoller.stop();
     await worker.stop();
     server.close(() =>{
         process.exit(0);

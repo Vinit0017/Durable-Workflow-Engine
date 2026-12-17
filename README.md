@@ -76,5 +76,3 @@ node --env-file=.env examples/run-demo.js
  - **Nondeterministic workflow edits**: Replaying against changed step ordering, conditional branches, or loop counts can mismatch <name>-<index> keys.
 
  - **No containerized deployment setup yet**: Docker is not used for separate container yet.
-
-  - **No Binary Backoff for failed attempts**: Currently there is no binary backoff for the failed attempts.

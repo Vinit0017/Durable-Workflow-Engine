@@ -45,6 +45,7 @@ model workflow_runs {
     created_at      DateTime    @default(now())
     updated_at      DateTime?   @updatedAt
     steps           run_steps[]
+    wake_at         DateTime?
 
     @@unique([workflow_name, idempotency_key])
 }
@@ -58,7 +59,9 @@ model run_steps {
     error       Json?
     started_at  DateTime?
     finished_at DateTime?
+    attempt     Int
     attempts        run_step_attempts[]
+    next_attempt_at DateTime?
 
     @@id([run_id, step_key])
 }

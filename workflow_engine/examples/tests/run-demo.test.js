@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { createEngine } from "../src/engine.js";
-import { registerOrderFullfillment } from "./order-fullfillment.js";
-import { executeClaimedRun } from "../src/executor.js";
-import prisma from "../config/db.config.js";
+import { createEngine } from "../../src/engine.js";
+import { registerOrderFullfillment } from "../order-fullfillment.js";
+import { executeClaimedRun } from "../../src/executor.js";
+import prisma from "../../config/db.config.js";
+import { NonRetriableError } from "../../middleware/customErrorHandler.js";
 
 async function main() {
+    await prisma.workflow_runs.deleteMany();
     const engine = createEngine({db: prisma});
     registerOrderFullfillment(engine);
 
@@ -50,6 +52,7 @@ async function main() {
             run_id: memoRun.id,
             step_key: "fetch-once-0",
             status: "COMPLETED",
+            attempt: 1,
             output: "cached-value",
             started_at: new Date(),
             finished_at: new Date(),
@@ -71,12 +74,11 @@ async function main() {
     await executeClaimedRun(engine, jsonRun);
     const done = await prisma.workflow_runs.findUnique({ where: { id: jsonRun.id } });
     assert.equal(done.status, "COMPLETED");
-    console.log("status:", run.status, "error:", run.error);
     assert.equal(done.output.undefOut, null);
     assert.equal(done.output.dateOut, "2026-12-08T00:00:00.000Z");
 
     engine.workflow("always-fails", async ({ step }) => {
-        await step.run("boom", async () => { throw new Error("Payment gateway timeout"); });
+        await step.run("boom", async () => { throw new NonRetriableError("Payment gateway timeout", "Payment Failure", "Non Retriable Payment failure"); });
     });
     const { run: failRun } = await engine.start("always-fails", {});
     await executeClaimedRun(engine, failRun);

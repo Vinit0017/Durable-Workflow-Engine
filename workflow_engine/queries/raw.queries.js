@@ -1,6 +1,6 @@
 import prisma from "../config/db.config.js";
 
-export async function findPendingWorkflowRun(db=prisma) {
+export async function findNextWorkflowRun(db=prisma) {
     const rows = await db.$queryRaw `SELECT id
         FROM workflow_runs
         WHERE status = 'PENDING'
